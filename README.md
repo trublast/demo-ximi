@@ -37,8 +37,7 @@ docker run -p 8080:8080 demo
 helm upgrade --install demo ./helm/demo \
   --set image.repository=ghcr.io \
   --set image.name=owner/repo/demo \
-  --set image.tag=latest \
-  --set db.host=postgres.default.svc.cluster.local
+  --set image.tag=latest
 ```
 
 ## CI/CD (GitHub Actions)
@@ -51,8 +50,8 @@ Workflow `.github/workflows/deploy.yml` при пуше в `main`/`master`:
 
 **Настройка:**
 
-1. Добавьте файл `kubeconfig` в корень репозитория с конфигурацией доступа к кластеру.
-2. Убедитесь, что в кластере есть PostgreSQL с таблицей `users` и доступен по адресу из `values.yaml` (по умолчанию `postgres:5432`).
+1. Добавьте доступ для получения токена kubernetes для вашего проекта github.
+2. Добавьте доступ для получения логина и пароля к БД для сервисного аккаунта вашего приложения в Kubernetes.
 
 ## Создание таблицы users
 

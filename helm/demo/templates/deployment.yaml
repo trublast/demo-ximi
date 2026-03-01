@@ -13,9 +13,23 @@ spec:
     metadata:
       labels:
         app: "demo"
+      annotations:
+        secrets-store.deckhouse.io/role: demo
     spec:
+      serviceAccountName: demo
       containers:
         - name: "demo"
+          env:
+            - name: DB_HOST
+              value: postgres
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: appdb
+            - name: DB_USER
+              value: secrets-store:database/creds/demo#username
+            - name: DB_PASSWORD
+              value: secrets-store:database/creds/demo#password
           image: {{ include "demo.image" . }}
           imagePullPolicy: Always
           ports:

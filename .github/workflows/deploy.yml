@@ -6,6 +6,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
+  VAULT_ADDR: https://stronghold.cluster.dev
 
 jobs:
   build-and-push:
@@ -13,6 +14,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
 
     outputs:
       image: ${{ steps.meta.outputs.tags }}
@@ -65,13 +67,36 @@ jobs:
         with:
           version: "v3.14.0"
 
-      - name: Configure kubectl and Deploy
+      - name: Authenticate to Vault using JWT
+        id: vault
+        uses: hashicorp/vault-action@v3.4.0
+        with:
+          url: ${{ env.VAULT_ADDR }}
+          path: github
+          role: demo-deploy
+          method: jwt
+          jwtGithubAudience: github-aud
+          outputToken: true
+
+      - name: Get Kubernetes token from Vault
+        id: k8s-token
         env:
-          KUBECONFIG: ${{ github.workspace }}/.kube/config
+          VAULT_TOKEN: ${{ steps.vault.outputs.vault_token }}
         run: |
-          mkdir -p ${{ github.workspace }}/.kube
-          cp kubeconfig ${{ github.workspace }}/.kube/config
-          chmod 600 ${{ github.workspace }}/.kube/config
+          K8S_CREDS=$(curl -fsS -X PUT \
+            -H "X-Vault-Request: true" \
+            -H "X-Vault-Token: $VAULT_TOKEN" \
+            -d '{"kubernetes_namespace":"default"}' \
+            "${{ env.VAULT_ADDR }}/v1/kubernetes/creds/deploy_role")
+          echo "token<<EOF" >> $GITHUB_OUTPUT
+          echo "$(echo "$K8S_CREDS" | jq -r '.data.service_account_token')" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Deploy with Helm
+        env:
+          HELM_KUBEAPISERVER: https://kubernetes.example.com:6443
+          HELM_KUBETOKEN: ${{ steps.k8s-token.outputs.token }}
+        run: |
           helm upgrade --install demo ./helm/demo \
             --set image.repository=${{ env.REGISTRY }} \
             --set image.name=${{ github.repository }}/demo \
